@@ -18,7 +18,7 @@ Kumpulan skrip Bash untuk mencadangkan direktori pada Linux dengan alur: validas
 | 2 | Audira Syifa Amalia Rasyid | 2510512011 | Pembuatan arsip dan kompresi data | `backup.sh` |
 | 3 | Alya Dyah Sari | 2510512036 | Verifikasi integritas data dan checksum | `checksum.sh` |
 | 4 | Lucky Ardillah | 2510512029 | Pemulihan data (restore) | `restore.sh` |
-| 5 | Dinda Azzahra | 2510512035 | Locking, logging, dan aktivitas Docker | [ISI] |
+| 5 | Dinda Azzahra | 2510512035 | Locking, logging, dan aktivitas Docker | `backup-lock.sh` |
 
 Sesuaikan pembagian komponen dengan matriks kontribusi di laporan (bagian 7.2).
 
@@ -34,7 +34,7 @@ Sesuaikan pembagian komponen dengan matriks kontribusi di laporan (bagian 7.2).
 | sha256sum | coreutils 9.7 |
 | flock | util-linux 2.41.5 |
 | Docker | 26.1.5+dfsg1 |
-| Image Docker | `alpine:` **[ISI: tag yang dipakai]** |
+| Image Docker | `debian:trixie-slim` |
 
 ## Struktur Repository
 
@@ -46,8 +46,6 @@ dataUji/     # tujuan restore (tidak di-commit)
 evidence/    # log dan bukti pengujian
 output/      # laporan.txt untuk dibaca Docker
 readonly/    # direktori uji negatif (dibuat saat instalasi)
-tests/       # langkah uji positif/negatif dan data dummy
-docs/        # laporan akhir
 ```
 
 ## Instalasi
@@ -82,27 +80,30 @@ Seluruh kasus uji dijalankan sebagai `backupop` dari `scripts/`. Detail perintah
 | Audira Syifa Amalia Rasyid (2510512011) | Pembuatan arsip | KU-2.1 s.d. KU-2.4 | Arsip terbentuk dan utuh (positif), tujuan read-only dan sumber tidak ada (negatif) | Arsip `.tar.gz` bernama `YYYY-MM-DD_HHMMSS` dengan isi sama seperti sumber, dan penolakan tanpa arsip pada uji negatif | 0, non-zero | Lulus |
 | Alya Dyah Sari (2510512036) | Verifikasi integritas checksum | KU-3.1 s.d. KU-3.5 | Arsip asli lolos, salinan yang diubah terdeteksi, arsip asli tetap utuh, akun berhak (`backupop`) dan tidak berhak ditolak | HASIL: LULUS untuk arsip asli, HASIL: GAGAL untuk salinan yang diubah, *Permission denied* untuk akun tidak berhak | 0, 1, non-zero | Lulus |
 | Lucky Ardillah (2510512029) | Pemulihan data (restore) | KU-4.1 s.d. KU-4.4 | Restore sukses ke `dataUji` (positif), arsip rusak ditolak dan tujuan sumber asli ditolak (negatif) | Berkas terekstrak sama dengan sumber, dan penolakan tanpa ekstraksi pada uji negatif | 0, 4, 3 | Lulus |
-| Dinda Azzahra (2510512035) | Locking, logging, dan Docker | KU-5.1 s.d. KU-5.4 | Docker membaca laporan (positif), Docker menulis ditolak, dua backup bersamaan ditolak `flock`, checksum host tidak berubah | `laporan.txt` terbaca, *Read-only file system* saat menulis, proses kedua ditolak, checksum sebelum dan sesudah sama | 0, non-zero | [ISI] |
+| Dinda Azzahra (2510512035) | Locking, logging, dan Docker | KU-5.1 s.d. KU-5.4 | Docker membaca laporan (positif), Docker menulis ditolak, dua backup bersamaan ditolak `flock`, checksum host tidak berubah | `laporan.txt` terbaca, *Read-only file system* saat menulis, proses kedua ditolak, checksum sebelum dan sesudah sama | 0, 6, 1 | Lulus |
 
 Exit status `validasi.sh`: `0` valid, `1` parameter tidak lengkap, `2` sumber tidak ditemukan atau bukan direktori, `3` direktori tujuan tidak dapat ditulis.
+Exit status `restore.sh`: `0` berhasil dipulihkan, `1` parameter arsip kosong, `2` berkas arsip atau `checksum.sh` tidak ditemukan, `3` direktori tujuan tidak kosong, tidak dapat ditulis, atau menimpa `dataSumber`, `4` verifikasi checksum SHA-256 gagal (arsip korup), `5` arsip rusak, mengandung *path traversal* (`..`), atau gagal diekstrak.
+
+Exit status `backup-lock.sh`: `0` backup berhasil selesai, `6` proses ditolak karena lock sedang digunakan proses lain (`[LOCKED]`), dan meneruskan kode error *non-zero* dari `backup.sh` jika terjadi kegagalan.
 
 ## Aktivitas Docker
 
 Container hanya membaca laporan melalui bind mount read-only. Image harus sudah diunduh sebelum demonstrasi.
 
 ```bash
-docker pull alpine:<tag>
+docker pull debian:trixie-slim
 
 # Positif: membaca laporan, exit status 0
 docker run --rm \
-  --mount type=bind,src="$(pwd)/output",dst=/data,readonly \
-  alpine:<tag> cat /data/laporan.txt
+  -v /opt/backup-sistem/output:/report:ro \
+  debian:trixie-slim cat /report/laporan.txt
 
 # Negatif: menulis ke mount read-only ditolak, exit status bukan nol
 docker run --rm \
-  --mount type=bind,src="$(pwd)/output",dst=/data,readonly \
-  alpine:<tag> sh -c 'echo "uji perubahan" >> /data/laporan.txt'
-echo $?
+  -v /opt/backup-sistem/output:/report:ro \
+  debian:trixie-slim sh -c 'echo "TEST" >> /report/laporan.txt'
+echo \$?
 ```
 
 Jalankan dari `/opt/backup-sistem`. Bandingkan checksum `output/laporan.txt` sebelum dan sesudah pengujian untuk membuktikan berkas host tidak berubah.

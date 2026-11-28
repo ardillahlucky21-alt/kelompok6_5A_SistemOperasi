@@ -7,89 +7,92 @@
 - Kelompok: 6 (Kelas A)
 - Judul proyek: Rancangan dan Implementasi Sistem Otomasi Backup Data Linux Berbasis Checksum dan Pembatasan Akses Docker
 - Pilihan proyek: 5A Otomasi Backup dan Pemulihan Data
-- Peran: Anggota 4, Pemulihan Data (Restore)
+- Peran: Anggota 4, Pemulihan Data (Restore) dan Evaluasi Sistem
 
 ## Asal Proyek
 
 Proyek ini dikerjakan secara berkelompok. Repository ini adalah *fork* dari repository utama kelompok:
 https://github.com
 
-| Nama | NIM | Komponen |
-| :---- | :---- | :---- |
-| Dimah Alika Cahyani | 2510512014 | Validasi sumber dan parameter |
-| Audira Syifa Amalia Rasyid | 2510512011 | Pembuatan arsip dan kompresi data |
-| Lucky Ardillah | 2510512029 | Pemulihan data (restore) |
-| Dinda Azzahra | 2510512035 | Locking, logging, dan aktivitas Docker |
-| Alya Dyah Sari | 2510512036 | Verifikasi integritas data dan checksum |
+| Nama | NIM | Komponen | Skrip Utama |
+| :---- | :---- | :---- | :---- |
+| Dimah Alika Cahyani | 2510512014 | Validasi sumber dan parameter | `scripts/validasi.sh` |
+| Audira Syifa Amalia Rasyid | 2510512011 | Pembuatan arsip dan kompresi data | `scripts/backup.sh` |
+| Alya Dyah Sari | 2510512036 | Verifikasi integritas data dan checksum | `scripts/checksum.sh` |
+| Lucky Ardillah | 2510512029 | Pemulihan data (restore) & evaluasi | `scripts/restore.sh` |
+| Dinda Azzahra | 2510512035 | Locking, logging, dan aktivitas Docker | `scripts/backup-lock.sh` |
 
-Proyek ini bukan karya pribadi sepenuhnya. Bagian yang saya kerjakan dijelaskan di bawah.
+Proyek ini bukan karya pribadi sepenuhnya. Rincian bagian yang saya kerjakan secara teknis maupun dokumentasi dijelaskan di bawah ini.
 
 ## Kontribusi Pribadi
 
-**Skrip**
-- `scripts/restore.sh`: memulihkan arsip cadangan `.tar.gz` ke direktori tujuan melalui validasi parameter, verifikasi checksum SHA-256 (`scripts/checksum.sh`), proteksi keamanan jalur (*path traversal* dan benturan direktori sumber), ekstraksi aman melalui direktori sementara (`mktemp`), serta pencatatan log ke `evidence/restore.log` dengan exit status `0`, `1`, `2`, `3`, `4`, dan `5`.
+**1. Pengembangan Skrip (`scripts/restore.sh`)**
+Merancang dan mengimplementasikan skrip pemulihan data berarsitektur 8 tahap untuk mengembalikan berkas dari arsip `.tar.gz` ke direktori tujuan (`dataUji`):
+- **Validasi Argumen & Prasyarat (Tahap 1–2):** Memastikan parameter berkas arsip terisi (`exit 1`) serta memastikan keberadaan berkas arsip dan skrip `scripts/checksum.sh` (`exit 2`).
+- **Verifikasi Integritas Pra-Ekstraksi (Tahap 3):** Memanggil `bash scripts/checksum.sh verify "$ARSIP"` untuk mencocokkan *hash* SHA-256 sebelum menyentuh direktori tujuan (`exit 4` jika gagal).
+- **Sanitasi Struktur & Jalur Arsip (Tahap 4):** Memeriksa keterbacaan arsip (`tar -tzf`) serta memindai daftar isi dengan `awk` untuk memblokir jalur absolut (`/`) dan serangan *path traversal* (`..`) dengan `exit 5`.
+- **Proteksi Direktori Sumber & Tujuan (Tahap 5–6):** Menggunakan `realpath -m` untuk memastikan tujuan tidak menimpa atau mencakup `dataSumber/`, memeriksa izin tulis (`-w`), serta memindai kekosongan direktori tujuan via `find` (`exit 3` jika tidak kosong).
+- **Ekstraksi Atomik & Pelaporan (Tahap 7–8):** Mengekstrak arsip ke direktori transit sementara (`mktemp -d`) yang dilindungi `trap 'rm -rf "$TMP_DIR"' EXIT`, menyalin utuh ke tujuan akhir via `cp -a`, dan mencatat jejak audit ke `evidence/restore.log` (`exit 0`).
 
-**Konfigurasi dan struktur**
-- Menyelaraskan pemanggilan jalur relatif di dalam `scripts/restore.sh` agar dapat dieksekusi langsung dari direktori utama proyek.
-- Menyiapkan lingkungan pengujian lokal (`dataBackup/` dan `dataUji/`) untuk simulasi pemulihan data dan pengujian arsip korup.
+**2. Konfigurasi, Pengujian, dan Kolaborasi Repository**
+- Menyelaraskan pemanggilan jalur relatif di dalam `scripts/restore.sh` agar konsisten dieksekusi dari direktori utama proyek pada lingkungan Debian GNU/Linux 13 (trixie).
+- Melaksanakan pengujian fungsional skenario positif dan negatif (`KU-4.1` s.d. `KU-4.4` serta uji tambahan arsip hilang) dan mendokumentasikan hasilnya pada `evidence/restore.log`.
+- Melakukan sinkronisasi kolaborasi Git (unggah skrip Anggota 5 `scripts/backup-lock.sh`, `evidence/locking.log`, `evidence/backup.log`, `output/laporan.txt` dengan atribusi *co-authored*) serta menyelaraskan struktur dokumentasi `README.md` kelompok.
 
-**Pengujian**
-- Skenario Uji 4 (`KU-4.1` sampai `KU-4.4`) meliputi skenario positif dan negatif beserta bukti log dan tangkapan layar terminal.
-
-**Dokumentasi (laporan)**
-- Bagian 1.3, 3.4, 4.4, 5.4, Bab VI (Evaluasi dan Kesimpulan), serta pembaruan tabel bagian Anggota 4 di `README.md`.
+**3. Dokumentasi Laporan Akhir & Presentasi**
+- Menyusun naskah teknis bagian Anggota 4 (Bab 1.3, Bab 3.4, Bab 4.4, Bab 5.4) serta menyusun keseluruhan **Bab VI (Evaluasi Ketercapaian Keberhasilan Proyek — Tabel 6.1, Keterbatasan Sistem, dan Kesimpulan)** dan materi demonstrasi pengujian.
 
 ## Bukti Kontribusi
 
 | Pekerjaan | Tautan |
 | :---- | :---- |
-| `scripts/restore.sh` | https://github.com/commits/main |
+| Pembuatan & pembaruan `scripts/restore.sh` | https://github.com/commits/main |
 | Log pengujian `evidence/restore.log` | https://github.com/commit/e2f9d35 |
-| Pembaruan `README.md` kelompok | https://github.com/commits/main |
-| Commit akhir repository pribadi | [ISI: salin URL halaman ini setelah commit PORTOFOLIO.md] |
-
-Cara mengambil link commit: buka tab *Commits* di GitHub, klik commit yang dimaksud, lalu salin URL halaman.
+| Sinkronisasi `README.md` & struktur repo kelompok | https://github.com/commits/main |
+| Commit akhir repository pribadi | [ISI: tempel URL commit terakhir dari tab Commits repository pribadimu setelah menyimpan file ini] |
 
 ## Skenario Individu: Pemulihan Data (Restore)
 
 **Tujuan.** Membuktikan bahwa `restore.sh` mampu memulihkan berkas dari arsip valid secara utuh dan menolak arsip korup maupun jalur tujuan yang berbahaya sebelum proses ekstraksi berjalan.
 
-**Kondisi awal.** Dijalankan dari direktori utama proyek. `dataBackup/` berisi arsip uji `tes_restore.tar.gz` beserta file `.sha256` yang valid, serta salinan `korup.tar.gz` yang telah dimodifikasi isinya. Direktori `dataUji/` dalam keadaan kosong dan dapat ditulis.
+**Kondisi awal.** Dijalankan dari direktori utama proyek pada Debian GNU/Linux 13. Direktori `dataBackup/` berisi arsip uji `tes_restore.tar.gz` beserta file `.sha256` yang valid, serta salinan `korup.tar.gz` yang telah dimodifikasi isinya. Direktori `dataUji/` dalam keadaan kosong dan dapat ditulis.
 
-| ID | Perintah | Diharapkan | Aktual | Status |
+| ID | Skenario & Perintah Eksekusi | Diharapkan | Aktual | Status |
 | :---- | :---- | :---- | :---- | :---- |
-| KU-4.1 | `./scripts/restore.sh dataBackup/tes_restore.tar.gz dataUji` | exit 0 | exit 0 | Lulus |
-| KU-4.2 | `./scripts/restore.sh dataBackup/korup.tar.gz dataUji` | exit 4 | exit 4 | Lulus |
-| KU-4.3 | `./scripts/restore.sh dataBackup/tes_restore.tar.gz dataSumber` | exit 3 | exit 3 | Lulus |
-| KU-4.4 | `./scripts/restore.sh dataBackup/tes_restore.tar.gz dataUji` *(saat berisi berkas)* | exit 3 | exit 3 | Lulus |
+| **KU-4.1** | **Uji Positif (Arsip Valid):**<br>`./scripts/restore.sh dataBackup/tes_restore.tar.gz dataUji` | Verifikasi SHA-256 lulus, berkas pulih utuh ke `dataUji`, `exit 0` | SHA-256 `OK`, berkas terekstrak identik, tercatat `[SUCCESS]`, `exit 0` | **Lulus** |
+| **KU-4.2** | **Uji Negatif (Arsip Korup):**<br>`./scripts/restore.sh dataBackup/korup.tar.gz dataUji` | Verifikasi checksum gagal, ekstraksi dibatalkan, `exit 4` | Checksum `FAILED`, ekstraksi dibatalkan sebelum menyentuh tujuan, `exit 4` | **Lulus** |
+| **KU-4.3** | **Uji Negatif (Menimpa Sumber):**<br>`./scripts/restore.sh dataBackup/tes_restore.tar.gz dataSumber` | Proteksi jalur menolak penimpaan direktori sumber, `exit 3` | Ditolak dengan pesan benturan direktori sumber, `exit 3` | **Lulus** |
+| **KU-4.4** | **Uji Negatif (Tujuan Tidak Kosong):**<br>`./scripts/restore.sh dataBackup/tes_restore.tar.gz dataUji` *(berisi berkas)* | Penolakan karena direktori tujuan tidak kosong, `exit 3` | Ditolak sebelum ekstraksi berjalan, `exit 3` | **Lulus** |
 
-**Verifikasi.** Exit status dibaca dengan `echo $?` tepat setelah skrip dijalankan. Isi berkas hasil pemulihan diperiksa dengan `ls -la dataUji/dataSumber/` dan `cat dataUji/dataSumber/file1.txt`, sedangkan riwayat eksekusi diperiksa dengan `cat evidence/restore.log`.
+**Bukti Log Aktual (`evidence/restore.log`):**
+```text
+[2026-11-22 14:52:27] [SUCCESS] Restore arsip 'dataBackup/tes_restore.tar.gz' berhasil ke '/home/lucky/kelompok6_5A_SistemOperasi/dataUji'.
+[2026-11-22 16:48:04] [ERROR] Verifikasi checksum gagal. Restore dibatalkan.
+[2026-11-23 00:38:53] [ERROR] Arsip 'dataBackup/tes_restore.tar.gz' tidak ditemukan.
+[2026-11-23 00:43:38] [ERROR] Tujuan restore berada di dalam direktori sumber.
+[2026-11-23 00:45:45] [ERROR] Direktori tujuan tidak kosong. Restore dibatalkan.
+```
+*(Catatan: Baris ke-3 merupakan uji validasi tambahan tahap ke-2 untuk memastikan skrip mengembalikan `exit code 2` saat berkas arsip target tidak ditemukan).*
 
-**Pemulihan.** Menghapus berkas sementara di `dataBackup/*` dan `dataUji/*` setelah pengujian selesai agar repository lokal tetap bersih.
+**Verifikasi & Pemulihan Lingkungan.** Exit status dibaca langsung dengan `echo $?` setelah eksekusi skrip. Keutuhan isi berkas diperiksa melalui `ls -la dataUji/dataSumber/`, lalu direktori uji dibersihkan kembali (`rm -rf dataBackup/* dataUji/*`) setelah pengujian selesai.
 
 ## Analisis Konsep Sistem Operasi
 
-- **Integritas Data (Hashing SHA-256).** Sebelum `tar` mengekstrak berkas ke sistem berkas, skrip memanggil `checksum.sh verify` untuk membandingkan nilai *hash* arsip saat ini dengan nilai *hash* aslinya. Perubahan sekecil apa pun (1 bit/karakter) akan mengubah hasil *hash* sehingga skrip membatalkan proses (`exit 4`) demi mencegah pemulihan data yang rusak.
-- **Keamanan Sistem Berkas & Proteksi Jalur.** Skrip memindai daftar isi arsip (`tar -tzf`) menggunakan `awk` untuk mencegah serangan *Zip Slip / Path Traversal* (jalur yang diawali `/` atau mengandung `..`). Selain itu, fungsi `realpath -m` memetakan jalur absolut sumber dan tujuan agar ekstraksi tidak menimpa `dataSumber/` asli maupun direktori tujuan yang masih berisi berkas (`exit 3`).
-- **Isolasi Proses & Atomisitas (*Staging*).** Ekstraksi awal tidak langsung dilakukan ke `dataUji/`, melainkan ke direktori sementara di sistem berkas melalui `mktemp -d`. Mekanisme `trap 'rm -rf "$TMP_DIR"' EXIT` menjamin direktori sementara otomatis dibersihkan oleh *shell* baik saat skrip selesai normal maupun terhenti karena *error*.
-- **Proses dan Exit Status.** Skrip memisahkan kode keluar (*exit code*) ke proses induk (*shell*): `0` untuk sukses, `1` parameter kosong, `2` berkas arsip/skrip tidak ditemukan, `3` masalah izin/direktori tujuan, `4` checksum gagal, dan `5` kesalahan ekstraksi arsip. Pemisahan ini memudahkan otomatisasi maupun audit kesalahan.
+- **Integritas Data (*Cryptographic Hashing* SHA-256).** Memanfaatkan sifat *avalanche effect* pada `sha256sum` sebelum proses ekstraksi dimulai (`exit 4`). Perubahan sekecil 1 byte pada arsip saat disimpan (*data at rest*) langsung terdeteksi sehingga mencegah pemulihan data yang rusak atau dimodifikasi.
+- **Keamanan Sistem Berkas & Proteksi Jalur.** Mengombinasikan pemindaian pola isi arsip (`tar -tzf` + `awk`) untuk mencegah serangan *Zip Slip / Path Traversal* (`..`) dengan kanonisasi jalur absolut (`realpath -m`) guna mencegah benturan penimpaan direktori sumber maupun berkas lama (*accidental overwrite*, `exit 3`).
+- **Atomisitas & Isolasi Proses (*Staging*).** Ekstraksi awal dilakukan ke direktori sementara yang unik (`mktemp -d`) dengan pembersihan otomatis melalui sinyal *shell* (`trap ... EXIT`). Mekanisme ini menjamin tidak ada berkas setengah jadi (*corrupted partial files*) yang tertinggal di direktori tujuan apabila proses terhenti di tengah jalan.
+- **Komunikasi Antar-Proses & *Exit Status*.** Mengklasifikasikan kode keluar secara deterministik (`0` sukses, `1` argumen kurang, `2` berkas tidak ditemukan, `3` kesalahan direktori/izin, `4` checksum gagal, `5` arsip rusak/gagal ekstrak) sehingga status eksekusi dapat diaudit dan diintegrasikan dengan skrip lain.
 
-Keterbatasan yang saya sadari: skrip saat ini baru mendukung pemulihan penuh seluruh isi arsip ke direktori tujuan yang benar-benar kosong, serta belum memiliki fitur pemulihan selektif untuk satu berkas spesifik saja. Ke depannya, skrip dapat ditingkatkan dengan menambahkan opsi parameter nama berkas tertentu (`--file`) serta mode *overwrite* interaktif dengan pencadangan otomatis sebelum menimpa berkas lama.
+**Keterbatasan yang Disadari.** Skrip `restore.sh` saat ini baru mendukung pemulihan penuh seluruh isi arsip ke direktori tujuan yang kosong total (`exit 3` jika berisi berkas) serta belum mendukung pemulihan selektif untuk satu berkas tertentu. Selain itu, berkas `.sha256` masih disimpan pada direktori yang sama dengan arsip (`dataBackup/`), sehingga pengguna berhak tulis secara teknis masih dapat menghitung ulang nilai *hash*-nya.
 
 ## Kendala dan Penyelesaian
 
 | Kendala | Penyelesaian |
 | :---- | :---- |
-| Jalur relatif di dalam `scripts/restore.sh` (seperti `../evidence/restore.log` dan `./checksum.sh`) gagal dijalankan dari direktori utama proyek. | Menyelaraskan seluruh jalur pemanggilan menggunakan perintah `sed -i` agar konsisten dieksekusi dari direktori utama proyek. |
-| Kesalahan sintaks tanda kutip ganda (`unexpected EOF`) saat menyunting skrip secara manual di editor `nano`. | Mengembalikan berkas ke versi bersih dari repository menggunakan `git checkout -- scripts/restore.sh` lalu menerapkan perubahan jalur secara otomatis. |
-| Berkas arsip simulasi di `dataBackup/` dan hasil ekstraksi di `dataUji/` ikut terbaca pada perubahan lokal saat akan melakukan `git push`. | Membersihkan berkas simulasi menggunakan `rm -rf dataBackup/* dataUji/*` dan memastikan hanya `evidence/restore.log` yang di-stage dengan `git add`. |
+| Perbedaan jalur eksekusi relatif pada `scripts/restore.sh` (`../evidence/restore.log` vs `evidence/restore.log`) yang menyebabkan kegagalan pemanggilan `checksum.sh` dari direktori utama. | Menyelaraskan seluruh jalur pemanggilan relatif agar konsisten dijalankan dari direktori utama proyek serta memverifikasi izin eksekusi (`chmod +x scripts/*.sh`). |
+| Kesalahan sintaks tanda kutip ganda (`unexpected EOF`) saat menyunting skrip secara manual di editor terminal. | Mengembalikan berkas ke versi bersih dari repository menggunakan `git checkout` sebelum menerapkan ulang perubahan terstruktur. |
+| Kebersihan berkas *staging* Git dan penghapusan berkas dokumentasi duplikat (`KasusUji4.md`) setelah digabungkan ke `restore.log`. | Membersihkan direktori uji sementara (`rm -rf dataBackup/* dataUji/*`), menggabungkan penjelasan ke `evidence/restore.log`, serta menyinkronkan repositori lokal melalui `git pull origin main`. |
 
 ## Refleksi
 
-**Yang sudah saya kuasai.** Mekanisme pengarsipan dan ekstraksi (`tar -czf` dan `tar -xzf`), validasi integritas checksum SHA-256, pemetaan jalur absolut (`realpath`), isolasi direktori sementara (`mktemp` dan `trap`), klasifikasi *exit status* pada Bash, serta alur kolaborasi Git (*branch*, *commit*, *pull*, dan *push*).
-
-**Yang masih perlu saya pelajari.** Teknik *atomic file replacement* tingkat lanjut pada sistem berkas Linux, pembuatan kerangka pengujian otomatis Bash (seperti BATS), serta penanganan konflik penggabungan (*merge conflict*) pada skala proyek kolaboratif yang lebih besar.
-
-## Sumber dan Atribusi
-
-Proyek dikerjakan secara berkelompok. Referensi: manual Linux (`man bash`, `man tar`, `man realpath`, `man mktemp`), modul praktikum Sistem Operasi UPN "Veteran" Jakarta, serta bantuan AI Gemini untuk peninjauan skrip, analisis pengujian, dan penyusunan draf dokumentasi.
+**Yang sudah saya kuasai.** Pemahaman alur kerja sistem backup-restore secara utuh dari hulu ke hilir, mekanisme pengarsipan (`tar -czf` / `tar -xzf`), validasi integritas SHA-256 pra-ekstraksi, kanonisasi jalur absolut (`realpath -m`), isolasi direktori sementara (`mktemp` & `trap`), klasifikasi *exit status* Bash, serta kolaborasi Git (*fork*, *sync*, *commit*, dan *pull*).
